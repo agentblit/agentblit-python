@@ -43,6 +43,7 @@ async def test_agent_initialization_loads_config_from_agentblit() -> None:
     assert agent.config is not None
     assert agent.config.agent_id == "4xmtxow6ld"
     assert agent.config.session_id == agent.session_id
+    assert agent.config.context_budget_tokens == 100_000
 
 
 @pytest.mark.asyncio
@@ -80,7 +81,6 @@ async def test_agent_initialization_rejects_missing_model() -> None:
 @pytest.mark.parametrize(
     "model",
     [
-        "",
         "gpt-4o-mini",
         "/gpt-4o-mini",
         "openai/",

@@ -49,7 +49,6 @@ async def main() -> None:
             "AGENTBLIT_URL", "https://console.agentblit.com"
         ),
         agentblit_api_key=agentblit_key,
-        max_history=5,
         debug=True,
         custom_tools=[greet, double_value],
     )

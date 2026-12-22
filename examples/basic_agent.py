@@ -38,7 +38,6 @@ async def main() -> None:
     agent = Agent(
         api_key=llm_key,
         agentblit_api_key=agentblit_key,
-        max_history=5,
         debug=True,
         timeout=float(os.environ.get("AGENTBLIT_TIMEOUT", "30")),
     )
