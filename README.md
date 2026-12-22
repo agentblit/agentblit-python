@@ -248,3 +248,27 @@ and recent messages, so save it after each run if you persist conversations.
 - [`examples/custom_tools.py`](examples/custom_tools.py) - local `@tool` functions + AgentBlit tools.
 - [`examples/multimodal_input.py`](examples/multimodal_input.py) - OpenAI-style multimodal input with text stream output.
 - [`examples/elicitation.py`](examples/elicitation.py) - mid-tool elicitation callback and `run_sync`.
+
+## Publishing (maintainers)
+
+[`scripts/publish.sh`](scripts/publish.sh) tests, builds and uploads the
+committed code to PyPI. It needs Python 3.10 or newer and a
+[PyPI API token](https://pypi.org/manage/account/token/), which it asks for
+before uploading.
+
+First update the version in both `pyproject.toml` and `agentblit/__init__.py`,
+and commit. A version can only be uploaded once. Then, from the repo root,
+rehearse without uploading:
+
+```bash
+./scripts/publish.sh --dry-run
+```
+
+Publish:
+
+```bash
+./scripts/publish.sh
+```
+
+To choose an interpreter, set `PYTHON`, for example
+`PYTHON=/opt/homebrew/bin/python3 ./scripts/publish.sh`.
