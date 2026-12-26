@@ -85,6 +85,7 @@ print()
 | `interrupt_on_user_input` | `bool` | No | `False` | `True` or `False` | Pause for approval and elicitation so the host can collect decisions and resume |
 | `on_tool_activity` | `Callable[[AgentToolActivity], None]` | No | `None` | Sync function | Receive completed tool results as they are recorded |
 | `tool_interceptor` | `ToolInterceptor` | No | `None` | Sync or async function | Supply a mock result before tool lookup and approval |
+| `get_access_token` | `GetAccessToken` | No | `None` | Sync or async function returning `str` or `None` | Send the end user's access token to HTTP and code connectors on every tool call |
 
 ---
 
@@ -94,6 +95,7 @@ print()
 - Remote AgentBlit agent config and tools (`GET /api/1.0/agent`, `POST /api/1.0/tools/call`)
 - Local tools via `@tool`, `custom_tools`, and `agent.register_tool(...)`, with optional `input_schema`
 - Approval-gated tools (`needs_approval`) with callback or terminal prompt
+- Per-call end-user access tokens for HTTP and code connectors via `get_access_token`
 - Mid-execution elicitation (`elicitation_required`) with retry until accept, decline, or cancel
 - OpenAI-native multimodal inputs (`text`, `image_url`, `file`)
 - Streaming text responses with `async for chunk in agent.run(...)`
@@ -157,6 +159,39 @@ agent = Agent(
 text = await agent.run_sync("Look up the weather using tools.")
 print(text)
 ```
+
+### End-user access tokens
+
+`get_access_token` runs before every remote tool request, including elicitation
+retries, so you can refresh the token without creating a new `Agent`.
+
+```python
+async def get_access_token() -> str | None:
+    return await auth.get_access_token()
+
+agent = Agent(
+    api_key="YOUR_LLM_KEY",
+    agentblit_api_key="YOUR_AGENTBLIT_KEY",
+    get_access_token=get_access_token,
+)
+```
+
+- The SDK sends `Authorization: Bearer <token>` to AgentBlit next to `X-API-Key`.
+  `agentblit_api_key` is still required.
+- AgentBlit forwards the token to every HTTP and code connector the agent calls,
+  and never to MCP or native connectors. Only connect ones you trust with it.
+- HTTP connectors receive it as `Authorization: Bearer <token>`. Code connector
+  handlers read it as `ctx.accessToken`.
+- HTTP connectors also still receive their stored key in `X-API-Key`. That header
+  is deprecated for connector authentication.
+- The token is not added to tool arguments, memory or analytics.
+- Return `None` or `""` to call without a token. If the callback raises, the tool
+  call fails with a generic error and is not sent. The original error is logged to
+  the `agentblit` logger.
+- Remote tool calls in the same round run concurrently, so the callback can be
+  called concurrently. Share one in-flight refresh if your provider rotates
+  refresh tokens. A sync callback blocks the event loop, so use an async one for
+  network calls.
 
 ### Interrupt, collect decisions, and resume
 

@@ -174,6 +174,10 @@ class ToolInterceptorCall(ApprovalMeta):
 # A value replaces the result, an awaitable resolves to a value, and None delegates.
 ToolInterceptor = Callable[[ToolInterceptorCall], object]
 
+# Returns the end user's current access token, or None/"" to send none. Called before
+# every remote tool request, including elicitation retries, so it can refresh the token.
+GetAccessToken = Callable[[], str | None | Awaitable[str | None]]
+
 
 class ToolActivityImage(TypedDict):
     mime_type: str

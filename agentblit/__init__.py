@@ -20,6 +20,7 @@ from agentblit.types import (
     ElicitationRequest,
     ElicitationResult,
     ElicitFieldSchema,
+    GetAccessToken,
     SummarizeFn,
     ToolActivityImage,
     ToolActivityMedia,
@@ -47,6 +48,7 @@ __all__ = [
     "ElicitationMeta",
     "ElicitationRequest",
     "ElicitationResult",
+    "GetAccessToken",
     "SummarizeFn",
     "ToolActivityImage",
     "ToolActivityMedia",
@@ -56,4 +58,4 @@ __all__ = [
     "ToolRegistry",
     "tool",
 ]
-__version__ = "0.1.4"
+__version__ = "0.1.5"
