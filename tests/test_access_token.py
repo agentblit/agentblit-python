@@ -86,10 +86,11 @@ def _raise() -> str:
 @pytest.mark.asyncio
 @pytest.mark.parametrize("callback", [_raise, lambda: "SECRET\nx", lambda: "SECRET\u20ac", lambda: 5])
 async def test_bad_token_is_not_sent_and_does_not_leak(
-    monkeypatch: pytest.MonkeyPatch, callback: Any
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, callback: Any
 ) -> None:
     registry, requests = _registry(monkeypatch, callback)
     result = await registry.execute("c1", "go", "{}")
     assert "access token" in result
     assert "SECRET" not in result
+    assert "SECRET" not in caplog.text
     assert requests == []
