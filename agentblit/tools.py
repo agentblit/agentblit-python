@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import inspect
 import json
+import logging
+import re
 from typing import Any, Awaitable, Callable, Optional
 
 import httpx
@@ -20,15 +22,22 @@ from agentblit.types import (
     ElicitationMeta,
     ElicitationRequest,
     ElicitationResult,
+    GetAccessToken,
     ToolDefinition,
     ToolInterceptor,
 )
 from agentblit.utils import _with_callback_meta, function_to_tool_schema, json_dumps_safe
 
+_logger = logging.getLogger("agentblit")
+
 # Max elicitation rounds per remote call to prevent infinite loops.
 _MAX_ELICITATION_ROUNDS = 10
 _ApprovalCheck = Callable[[str, dict[str, Any], ApprovalMeta], Awaitable[bool]]
 _Elicit = Callable[[str, ElicitationRequest, ElicitationMeta], Awaitable[ElicitationResult]]
+
+
+class _AccessTokenError(Exception):
+    """Message is safe to show the model; it never includes the token."""
 
 
 class _AgentResponse(BaseModel):
@@ -82,12 +91,14 @@ class ToolRegistry:
         timeout: float = 30.0,
         session_id: str = "",
         interceptor: ToolInterceptor | None = None,
+        get_access_token: GetAccessToken | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
         self.session_id = session_id.strip()
         self._interceptor = interceptor
+        self._get_access_token = get_access_token
         self._remote: dict[str, ToolDefinition] = {}
         self._custom: dict[str, ToolDefinition] = {}
 
@@ -371,6 +382,30 @@ class ToolRegistry:
                 interrupts.append(_approval_interrupt(str(call.get("id") or ""), tool_name, args))
         return interrupts
 
+    async def _access_token_headers(self) -> dict[str, str]:
+        """
+        ``Authorization`` header with a fresh end-user token, or no header without one.
+
+        Errors become tool results (memory, analytics), so they must never include
+        the token or the callback's own error text.
+        """
+        if self._get_access_token is None:
+            return {}
+        try:
+            value = self._get_access_token()
+            token = await value if inspect.isawaitable(value) else value
+        except Exception:
+            _logger.exception("get_access_token failed")
+            raise _AccessTokenError("Could not get the user's access token.") from None
+        if token is None:
+            return {}
+        token = token.strip() if isinstance(token, str) else None
+        if token == "":
+            return {}
+        if token is None or not re.fullmatch(r"[\x21-\x7e]+", token):
+            raise _AccessTokenError("The user's access token is not a valid string.")
+        return {"Authorization": f"Bearer {token}"}
+
     async def _execute_remote_tool_with_elicitation(
         self,
         tool_call: dict[str, Any],
@@ -407,10 +442,12 @@ class ToolRegistry:
                 payload["elicitation_result"] = pending_elicitation_result
 
             try:
+                auth_headers = await self._access_token_headers()
                 async with self._http_client() as client:
                     response = await client.post(
                         url,
                         headers={
+                            **auth_headers,
                             "X-API-Key": self.api_key,
                             "Content-Type": "application/json",
                         },
@@ -423,6 +460,8 @@ class ToolRegistry:
                         return tool_call_id, json_dumps_safe(
                             {"error": f"Invalid JSON response: {exc}"}
                         )
+            except _AccessTokenError as exc:
+                return tool_call_id, json_dumps_safe({"error": str(exc)})
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code if exc.response is not None else "n/a"
                 reason = getattr(exc.response, "reason_phrase", "") if exc.response else ""

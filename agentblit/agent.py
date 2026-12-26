@@ -33,6 +33,7 @@ from agentblit.types import (
     ElicitationResult,
     OpenAIInputContentPart,
     ToolActivityImage,
+    GetAccessToken,
     ToolInterceptor,
 )
 from agentblit.utils import (
@@ -227,6 +228,7 @@ class Agent:
         interrupt_on_user_input: bool = False,
         on_tool_activity: Callable[[AgentToolActivity], None] | None = None,
         tool_interceptor: ToolInterceptor | None = None,
+        get_access_token: GetAccessToken | None = None,
     ) -> None:
         agentblit_key = agentblit_api_key.strip()
         if not agentblit_key:
@@ -256,6 +258,7 @@ class Agent:
             timeout=timeout,
             session_id=self.session_id,
             interceptor=tool_interceptor,
+            get_access_token=get_access_token,
         )
         if custom_tools:
             for fn in custom_tools:
