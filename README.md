@@ -186,8 +186,8 @@ agent = Agent(
   is deprecated for connector authentication.
 - The token is not added to tool arguments, memory or analytics.
 - Return `None` or `""` to call without a token. If the callback raises, the tool
-  call fails with a generic error and is not sent. The original error is logged to
-  the `agentblit` logger.
+  call fails with a generic error and is not sent. The SDK does not log the original
+  error, because it may contain credentials. Handle or log it in your callback.
 - Remote tool calls in the same round run concurrently, so the callback can be
   called concurrently. Share one in-flight refresh if your provider rotates
   refresh tokens. A sync callback blocks the event loop, so use an async one for

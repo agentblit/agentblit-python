@@ -395,7 +395,8 @@ class ToolRegistry:
             value = self._get_access_token()
             token = await value if inspect.isawaitable(value) else value
         except Exception:
-            _logger.exception("get_access_token failed")
+            # Do not log the exception: auth errors can carry tokens or credentials.
+            _logger.error("get_access_token failed. The tool call was not sent.")
             raise _AccessTokenError("Could not get the user's access token.") from None
         if token is None:
             return {}
